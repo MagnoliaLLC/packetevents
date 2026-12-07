@@ -41,6 +41,8 @@ import java.util.function.Function;
 public final class Parsers {
 
     private static final VersionedRegistry<Parser> REGISTRY = new VersionedRegistry<>("command_argument_type");
+    // minecraft:generic in the 26.4 context_key_set registry
+    private static final int GENERIC_CONTEXT_KEY_SET = 1;
 
     private Parsers() {
     }
@@ -177,18 +179,22 @@ public final class Parsers {
     public static final Parser BLOCK_POS = define("block_pos", null, null);
     public static final Parser COLUMN_POS = define("column_pos", null, null);
     /**
+     * Reads no properties before 26.4, as the vector arguments carried none.
+     *
      * @versions 26.4+
      */
     private static final Reader VEC_CENTER_READER = wrapper ->
             wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)
                     ? Collections.singletonList(wrapper.readBoolean())
-                    : Collections.emptyList();
+                    : null;
     /**
+     * Writes a node built for 26.3 or older as centered, as every vector argument was before 26.4.
+     *
      * @versions 26.4+
      */
     private static final Writer VEC_CENTER_WRITER = (wrapper, properties) -> {
         if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)) {
-            wrapper.writeBoolean((Boolean) properties.get(0));
+            wrapper.writeBoolean(properties.isEmpty() || (Boolean) properties.get(0));
         }
     };
     public static final Parser VEC3 = define("vec3", VEC_CENTER_READER, VEC_CENTER_WRITER);
@@ -247,13 +253,19 @@ public final class Parsers {
                         .isNewerThanOrEquals(ServerVersion.V_1_19_4) ? wrapper.readInt() : 0);
             },
             (wrapper, properties) -> {
+                // 26.3 and older hold the minimum alone, 26.4 its flags, minimum and maximum
+                boolean bounded = properties.size() == 3;
                 if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)) {
-                    byte flags = (byte) properties.get(0);
+                    byte flags = bounded ? (byte) properties.get(0) : 0x01;
                     wrapper.writeByte(flags);
-                    if ((flags & 0x01) != 0) wrapper.writeInt((int) properties.get(1));
+                    if ((flags & 0x01) != 0) {
+                        wrapper.writeInt(bounded ? (int) properties.get(1) : timeMinimum(properties));
+                    }
                     if ((flags & 0x02) != 0) wrapper.writeInt((int) properties.get(2));
                 } else if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_19_4)) {
-                    wrapper.writeInt((int) properties.get(0));
+                    wrapper.writeInt(bounded
+                            ? (((byte) properties.get(0) & 0x01) != 0 ? (int) properties.get(1) : 0)
+                            : timeMinimum(properties));
                 }
             }
     );
@@ -292,10 +304,11 @@ public final class Parsers {
     private static final Reader CONTEXT_KEY_SET_READER = wrapper ->
             wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)
                     ? Collections.singletonList(wrapper.readVarInt())
-                    : Collections.emptyList();
+                    : null;
+    // a node built for 26.3 or older takes the generic context key set, as Via gives it
     private static final Writer CONTEXT_KEY_SET_WRITER = (wrapper, properties) -> {
         if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)) {
-            wrapper.writeVarInt((Integer) properties.get(0));
+            wrapper.writeVarInt(properties.isEmpty() ? GENERIC_CONTEXT_KEY_SET : (Integer) properties.get(0));
         }
     };
 
@@ -448,6 +461,72 @@ public final class Parsers {
         REGISTRY.unloadMappings();
     }
 
+    private static int timeMinimum(List<Object> properties) {
+        return properties.isEmpty() ? 0 : (int) properties.get(0);
+    }
+
+    /**
+     * Returns the argument a node's parser is written as on the given version: 26.4 replaced
+     * the brigadier types with its own and dropped the resource key types, so a node built
+     * with either set is written with the other where only that one exists.
+     */
+    @ApiStatus.Internal
+    public static Argument writtenAs(ServerVersion version, Parser parser, @Nullable List<Object> properties) {
+        if (version.isNewerThanOrEquals(ServerVersion.V_26_4)) {
+            if (parser == BRIGADIER_STRING) {
+                int kind = properties == null || properties.isEmpty() ? 1 : (Integer) properties.get(0);
+                return new Argument(kind == 0 ? WORD : kind == 2 ? GREEDY_STRING : QUOTED_STRING, null);
+            }
+            Parser renamed = parser == BRIGADIER_BOOL ? BOOL
+                    : parser == BRIGADIER_FLOAT ? FLOAT
+                    : parser == BRIGADIER_DOUBLE ? DOUBLE
+                    : parser == BRIGADIER_INTEGER ? INTEGER
+                    : parser == BRIGADIER_LONG ? LONG
+                    : parser == RESOURCE_KEY ? RESOURCE
+                    : parser == RESOURCE_OR_TAG_KEY ? RESOURCE_OR_TAG
+                    : parser;
+            return new Argument(renamed, properties);
+        }
+        if (parser == WORD || parser == QUOTED_STRING || parser == GREEDY_STRING) {
+            int kind = parser == WORD ? 0 : parser == QUOTED_STRING ? 1 : 2;
+            return new Argument(BRIGADIER_STRING, Collections.singletonList(kind));
+        }
+        Parser renamed = parser == BOOL ? BRIGADIER_BOOL
+                : parser == FLOAT ? BRIGADIER_FLOAT
+                : parser == DOUBLE ? BRIGADIER_DOUBLE
+                : parser == INTEGER ? BRIGADIER_INTEGER
+                : parser == LONG ? BRIGADIER_LONG
+                : parser;
+        return new Argument(renamed, properties);
+    }
+
+    /**
+     * A parser and its properties as a node writes them.
+     */
+    @ApiStatus.Internal
+    public static final class Argument {
+
+        private final Parser parser;
+        private final @Nullable List<Object> properties;
+
+        private Argument(Parser parser, @Nullable List<Object> properties) {
+            this.parser = parser;
+            this.properties = properties;
+        }
+
+        public Parser getParser() {
+            return this.parser;
+        }
+
+        public List<Object> getProperties() {
+            return this.properties == null ? Collections.<Object>emptyList() : this.properties;
+        }
+    }
+
+    /**
+     * Reads a parser's properties; answers {@code null} on a version where the parser
+     * carries none.
+     */
     @FunctionalInterface
     public interface Reader extends Function<PacketWrapper<?>, List<Object>> {
     }
@@ -479,7 +558,8 @@ public final class Parsers {
 
         public Optional<List<Object>> readProperties(PacketWrapper<?> wrapper) {
             if (this.reader != null) {
-                return Optional.of(this.reader.apply(wrapper));
+                // a reader answers null on a version where the type carries no properties
+                return Optional.ofNullable(this.reader.apply(wrapper));
             }
             return Optional.empty();
         }
