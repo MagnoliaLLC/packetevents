@@ -4,6 +4,7 @@ import com.github.retrooper.packetevents.protocol.attribute.AttributeEntry;
 import com.github.retrooper.packetevents.protocol.item.type.ItemType;
 import com.github.retrooper.packetevents.protocol.mapper.AbstractMappedEntity;
 import com.github.retrooper.packetevents.protocol.mapper.MappedEntitySet;
+import com.github.retrooper.packetevents.protocol.nbt.NBT;
 import com.github.retrooper.packetevents.util.mappings.TypesBuilderData;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NullMarked;
@@ -27,12 +28,24 @@ final class StaticSulfurCubeArchtype extends AbstractMappedEntity implements Sul
     private final @Nullable SulfurCubeContactDamage contactDamage;
     private final SulfurCubeKnockbackModifiers knockbackModifiers;
     private final SulfurCubeSoundSettings soundSettings;
+    private final List<NBT> locationBasedEffects;
 
     @ApiStatus.Internal
     public StaticSulfurCubeArchtype(
             @Nullable TypesBuilderData data, MappedEntitySet<ItemType> items, List<AttributeEntry> attributeModifiers,
             boolean buoyant, @Nullable SulfurCubeExplosionData explosion, @Nullable SulfurCubeContactDamage contactDamage,
             SulfurCubeKnockbackModifiers knockbackModifiers, SulfurCubeSoundSettings soundSettings
+    ) {
+        this(data, items, attributeModifiers, buoyant, explosion, contactDamage, knockbackModifiers, soundSettings,
+                Collections.<NBT>emptyList());
+    }
+
+    @ApiStatus.Internal
+    public StaticSulfurCubeArchtype(
+            @Nullable TypesBuilderData data, MappedEntitySet<ItemType> items, List<AttributeEntry> attributeModifiers,
+            boolean buoyant, @Nullable SulfurCubeExplosionData explosion, @Nullable SulfurCubeContactDamage contactDamage,
+            SulfurCubeKnockbackModifiers knockbackModifiers, SulfurCubeSoundSettings soundSettings,
+            List<NBT> locationBasedEffects
     ) {
         super(data);
         this.items = items;
@@ -42,12 +55,14 @@ final class StaticSulfurCubeArchtype extends AbstractMappedEntity implements Sul
         this.contactDamage = contactDamage;
         this.knockbackModifiers = knockbackModifiers;
         this.soundSettings = soundSettings;
+        this.locationBasedEffects = Collections.unmodifiableList(locationBasedEffects);
     }
 
     @Override
     public SulfurCubeArchtype copy(@Nullable TypesBuilderData newData) {
         return new StaticSulfurCubeArchtype(newData, this.items, this.attributeModifiers, this.buoyant,
-                this.explosion, this.contactDamage, this.knockbackModifiers, this.soundSettings);
+                this.explosion, this.contactDamage, this.knockbackModifiers, this.soundSettings,
+                this.locationBasedEffects);
     }
 
     @Override
@@ -86,6 +101,11 @@ final class StaticSulfurCubeArchtype extends AbstractMappedEntity implements Sul
     }
 
     @Override
+    public List<NBT> getLocationBasedEffects() {
+        return this.locationBasedEffects;
+    }
+
+    @Override
     public boolean deepEquals(@Nullable Object obj) {
         if (obj == null || this.getClass() != obj.getClass()) return false;
         StaticSulfurCubeArchtype that = (StaticSulfurCubeArchtype) obj;
@@ -95,11 +115,12 @@ final class StaticSulfurCubeArchtype extends AbstractMappedEntity implements Sul
         if (!Objects.equals(this.explosion, that.explosion)) return false;
         if (!Objects.equals(this.contactDamage, that.contactDamage)) return false;
         if (!this.knockbackModifiers.equals(that.knockbackModifiers)) return false;
-        return this.soundSettings.equals(that.soundSettings);
+        if (!this.soundSettings.equals(that.soundSettings)) return false;
+        return this.locationBasedEffects.equals(that.locationBasedEffects);
     }
 
     @Override
     public int deepHashCode() {
-        return Objects.hash(this.items, this.attributeModifiers, this.buoyant, this.explosion, this.contactDamage, this.knockbackModifiers, this.soundSettings);
+        return Objects.hash(this.items, this.attributeModifiers, this.buoyant, this.explosion, this.contactDamage, this.knockbackModifiers, this.soundSettings, this.locationBasedEffects);
     }
 }

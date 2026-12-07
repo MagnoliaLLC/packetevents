@@ -5,6 +5,13 @@ import com.github.retrooper.packetevents.protocol.attribute.AttributeEntry;
 import com.github.retrooper.packetevents.protocol.attribute.AttributeModifier;
 import com.github.retrooper.packetevents.protocol.attribute.AttributeOperation;
 import com.github.retrooper.packetevents.protocol.attribute.Attributes;
+import com.github.retrooper.packetevents.protocol.nbt.NBT;
+import com.github.retrooper.packetevents.protocol.nbt.NBTByte;
+import com.github.retrooper.packetevents.protocol.nbt.NBTCompound;
+import com.github.retrooper.packetevents.protocol.nbt.NBTFloat;
+import com.github.retrooper.packetevents.protocol.nbt.NBTIntArray;
+import com.github.retrooper.packetevents.protocol.nbt.NBTList;
+import com.github.retrooper.packetevents.protocol.nbt.NBTString;
 import com.github.retrooper.packetevents.protocol.sound.Sounds;
 import com.github.retrooper.packetevents.protocol.valueproviders.floats.ConstantFloat;
 import com.github.retrooper.packetevents.protocol.world.damagetype.DamageTypes;
@@ -41,6 +48,76 @@ public final class SulfurCubeArchtypes {
     private static AttributeEntry createAttribute(String name, Attribute attribute, double value, AttributeOperation operation) {
         ResourceLocation modifierName = new ResourceLocation(name + "_" + attribute.getName().getKey());
         return new AttributeEntry(attribute, new AttributeModifier(modifierName, value, operation));
+    }
+
+    /**
+     * The cold cube's one location-based effect, as vanilla 26.4's {@code cold} archetype data writes it: frosted
+     * ice in a disk of radius 3 over still water under a grounded cube that rides nothing.
+     */
+    private static NBT freezeWaterUnderfoot() {
+        NBTCompound blockState = new NBTCompound();
+        blockState.setTag("id", new NBTString("minecraft:frosted_ice"));
+        NBTCompound properties = new NBTCompound();
+        properties.setTag("age", new NBTString("0"));
+        blockState.setTag("properties", properties);
+
+        NBTList<NBTCompound> predicates = NBTList.createCompoundList();
+        NBTCompound airAbove = typed("minecraft:matching_block_tag");
+        airAbove.setTag("offset", new NBTIntArray(new int[]{0, 1, 0}));
+        airAbove.setTag("tag", new NBTString("minecraft:air"));
+        predicates.addTag(airAbove);
+        NBTCompound water = typed("minecraft:matching_blocks");
+        water.setTag("blocks", new NBTString("minecraft:water"));
+        predicates.addTag(water);
+        NBTCompound source = typed("minecraft:matching_fluids");
+        source.setTag("fluids", new NBTString("minecraft:water"));
+        NBTCompound sourceState = new NBTCompound();
+        sourceState.setTag("source", new NBTString("true"));
+        source.setTag("state", sourceState);
+        predicates.addTag(source);
+        predicates.addTag(typed("minecraft:unobstructed"));
+        NBTCompound predicate = typed("minecraft:all_of");
+        predicate.setTag("predicates", predicates);
+
+        NBTCompound effect = typed("minecraft:replace_disk");
+        effect.setTag("block_state", blockState);
+        effect.setTag("height", new NBTFloat(1f));
+        effect.setTag("offset", new NBTIntArray(new int[]{0, -1, 0}));
+        effect.setTag("predicate", predicate);
+        effect.setTag("radius", new NBTFloat(3f));
+        effect.setTag("trigger_game_event", new NBTString("minecraft:block_place"));
+
+        NBTCompound flags = new NBTCompound();
+        flags.setTag("is_on_ground", new NBTByte(true));
+        NBTCompound grounded = new NBTCompound();
+        grounded.setTag("minecraft:flags", flags);
+        NBTCompound vehicle = new NBTCompound();
+        vehicle.setTag("minecraft:vehicle", new NBTCompound());
+        NBTList<NBTCompound> terms = NBTList.createCompoundList();
+        terms.addTag(entityProperties(grounded));
+        NBTCompound notRiding = typed("minecraft:inverted");
+        notRiding.setTag("term", entityProperties(vehicle));
+        terms.addTag(notRiding);
+        NBTCompound requirements = typed("minecraft:all_of");
+        requirements.setTag("terms", terms);
+
+        NBTCompound conditional = new NBTCompound();
+        conditional.setTag("effect", effect);
+        conditional.setTag("requirements", requirements);
+        return conditional;
+    }
+
+    private static NBTCompound typed(String type) {
+        NBTCompound compound = new NBTCompound();
+        compound.setTag("type", new NBTString(type));
+        return compound;
+    }
+
+    private static NBTCompound entityProperties(NBTCompound predicate) {
+        NBTCompound term = typed("minecraft:entity_properties");
+        term.setTag("entity", new NBTString("this"));
+        term.setTag("predicate", predicate);
+        return term;
     }
 
     private static List<AttributeEntry> createAttributes(String name, float speed, float bounce, float friction, float drag) {
@@ -135,7 +212,8 @@ public final class SulfurCubeArchtypes {
             .setAttributeModifiers(createAttributes("cold", -0.5f, 0.1f, 0.05f, 0.01f))
             .setBuoyant(false)
             .setKnockbackModifiers(new SulfurCubeKnockbackModifiers(0.6625f, 0.09f))
-            .setSoundSettings(new SulfurCubeSoundSettings(Sounds.ENTITY_SULFUR_CUBE_FAST_SLIDING_HIT, Sounds.ENTITY_SULFUR_CUBE_FAST_SLIDING_PUSH, 0.05f, 1f)));
+            .setSoundSettings(new SulfurCubeSoundSettings(Sounds.ENTITY_SULFUR_CUBE_FAST_SLIDING_HIT, Sounds.ENTITY_SULFUR_CUBE_FAST_SLIDING_PUSH, 0.05f, 1f))
+            .addLocationBasedEffect(freezeWaterUnderfoot()));
 
 
     public static VersionedRegistry<SulfurCubeArchtype> getRegistry() {

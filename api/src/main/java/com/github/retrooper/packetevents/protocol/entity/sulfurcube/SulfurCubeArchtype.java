@@ -7,8 +7,10 @@ import com.github.retrooper.packetevents.protocol.mapper.CopyableEntity;
 import com.github.retrooper.packetevents.protocol.mapper.DeepComparableEntity;
 import com.github.retrooper.packetevents.protocol.mapper.MappedEntity;
 import com.github.retrooper.packetevents.protocol.mapper.MappedEntitySet;
+import com.github.retrooper.packetevents.protocol.nbt.NBT;
 import com.github.retrooper.packetevents.protocol.nbt.NBTByte;
 import com.github.retrooper.packetevents.protocol.nbt.NBTCompound;
+import com.github.retrooper.packetevents.protocol.nbt.NBTList;
 import com.github.retrooper.packetevents.protocol.util.NbtCodec;
 import com.github.retrooper.packetevents.protocol.util.NbtCodecException;
 import com.github.retrooper.packetevents.protocol.util.NbtMapCodec;
@@ -16,6 +18,8 @@ import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -34,7 +38,11 @@ public interface SulfurCubeArchtype extends MappedEntity, CopyableEntity<SulfurC
             SulfurCubeContactDamage contactDamage = tag.getOrNull("contact_damage", SulfurCubeContactDamage.CODEC, wrapper);
             SulfurCubeKnockbackModifiers knockbackModifiers = tag.getOrThrow("knockback_modifiers", SulfurCubeKnockbackModifiers.CODEC, wrapper);
             SulfurCubeSoundSettings soundSettings = tag.getOrThrow("sound_settings", SulfurCubeSoundSettings.CODEC, wrapper);
-            return new StaticSulfurCubeArchtype(null, items, attributeModifiers, buoyant, explosion, contactDamage, knockbackModifiers, soundSettings);
+            NBT effects = tag.getTagOrNull("location_based_effects");
+            List<NBT> locationBasedEffects = effects instanceof NBTList<?>
+                    ? new ArrayList<>(((NBTList<?>) effects).getTags()) : Collections.<NBT>emptyList();
+            return new StaticSulfurCubeArchtype(null, items, attributeModifiers, buoyant, explosion, contactDamage,
+                    knockbackModifiers, soundSettings, locationBasedEffects);
         }
 
         @Override
@@ -52,6 +60,13 @@ public interface SulfurCubeArchtype extends MappedEntity, CopyableEntity<SulfurC
             }
             tag.set("knockback_modifiers", value.getKnockbackModifiers(), SulfurCubeKnockbackModifiers.CODEC, wrapper);
             tag.set("sound_settings", value.getSoundSettings(), SulfurCubeSoundSettings.CODEC, wrapper);
+            if (!value.getLocationBasedEffects().isEmpty()) {
+                NBTList<NBTCompound> effects = NBTList.createCompoundList();
+                for (NBT effect : value.getLocationBasedEffects()) {
+                    effects.addTagUnsafe(effect);
+                }
+                tag.setTag("location_based_effects", effects);
+            }
         }
     }.codec();
 
@@ -68,4 +83,14 @@ public interface SulfurCubeArchtype extends MappedEntity, CopyableEntity<SulfurC
     SulfurCubeKnockbackModifiers getKnockbackModifiers();
 
     SulfurCubeSoundSettings getSoundSettings();
+
+    /**
+     * The conditional location-based effects (an enchantment's {@code location_changed} shape) the cube applies
+     * where it moves, kept as their raw NBT as PE keeps an enchantment's.
+     *
+     * @versions 26.4+
+     */
+    default List<NBT> getLocationBasedEffects() {
+        return Collections.emptyList();
+    }
 }
