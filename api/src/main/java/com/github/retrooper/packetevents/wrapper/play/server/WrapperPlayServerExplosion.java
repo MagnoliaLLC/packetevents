@@ -41,6 +41,10 @@ import java.util.List;
 
 /**
  * Mojang name: ClientboundExplodePacket
+ * <p>
+ * Starting with 26.4 this packet carries no knockback: the server sends the push it gives a player as a
+ * separate {@link WrapperPlayServerAddEntityMotion} right after it, so a plugin-made explosion that should
+ * push a 26.4 client sends that packet too. The play-sound flag of 26.3 became the sound's absence.
  */
 @NullMarked
 public class WrapperPlayServerExplosion extends PacketWrapper<WrapperPlayServerExplosion> {
@@ -198,6 +202,7 @@ public class WrapperPlayServerExplosion extends PacketWrapper<WrapperPlayServerE
                 this.particle = this.readOptional(Particle::read);
                 this.explosionSound = this.readOptional(Sound::read);
                 this.blockParticles = WeightedList.read(this, ParticleInfo::read);
+                this.playSound = this.explosionSound != null;
             } else {
                 this.knockback = this.readOptional(Vector3d::read);
                 this.particle = Particle.read(this);
@@ -267,16 +272,17 @@ public class WrapperPlayServerExplosion extends PacketWrapper<WrapperPlayServerE
             }
             if (this.serverVersion.isNewerThanOrEquals(ServerVersion.V_26_4)) {
                 this.writeOptional(this.particle, Particle::write);
-                this.writeOptional(this.explosionSound, Sound::write);
+                Sound.writeOptional(this, this.playSound ? this.explosionSound : null);
                 WeightedList.write(this, this.blockParticles, ParticleInfo::write);
             } else {
                 this.writeOptional(this.knockback, Vector3d::write);
-                Particle.write(this, this.particle);
-                Sound.write(this, this.explosionSound);
+                // before 26.4 neither may be absent: write the defaults, and on 26.3 mute a missing sound
+                Particle.write(this, this.getParticle());
+                Sound.write(this, this.getExplosionSound());
                 if (this.serverVersion.isNewerThanOrEquals(ServerVersion.V_1_21_9)) {
                     WeightedList.write(this, this.blockParticles, ParticleInfo::write);
                     if (this.serverVersion.isNewerThanOrEquals(ServerVersion.V_26_3)) {
-                        this.writeBoolean(this.playSound);
+                        this.writeBoolean(this.playSound && this.explosionSound != null);
                     }
                 }
             }
@@ -303,14 +309,15 @@ public class WrapperPlayServerExplosion extends PacketWrapper<WrapperPlayServerE
 
             if (this.serverVersion.isNewerThanOrEquals(ServerVersion.V_1_20_3)) {
                 this.writeVarInt(this.blockInteraction.ordinal());
-                Particle.write(this, this.smallParticle);
-                Particle.write(this, this.particle);
+                Particle.write(this, this.getSmallExplosionParticles());
+                Particle.write(this, this.getParticle());
 
+                Sound explosionSound = this.getExplosionSound();
                 if (this.serverVersion.isNewerThanOrEquals(ServerVersion.V_1_20_5)) {
-                    Sound.write(this, this.explosionSound);
+                    Sound.write(this, explosionSound);
                 } else {
-                    this.writeIdentifier(this.explosionSound.getSoundId());
-                    this.writeOptional(this.explosionSound.getRange(), PacketWrapper::writeFloat);
+                    this.writeIdentifier(explosionSound.getSoundId());
+                    this.writeOptional(explosionSound.getRange(), PacketWrapper::writeFloat);
                 }
             }
         }
@@ -551,18 +558,20 @@ public class WrapperPlayServerExplosion extends PacketWrapper<WrapperPlayServerE
     }
 
     /**
-     * Only exists in 26.3, this was immediately removed again in 26.4.
+     * Only exists on the wire in 26.3; 26.4 replaced it with the sound's absence, so a 26.4 read sets it to
+     * whether a sound was sent, and a 26.4 write with it off sends no sound.
      *
-     * @versions 26.3
+     * @versions 26.3+
      */
     public boolean isPlaySound() {
         return this.playSound;
     }
 
     /**
-     * Only exists in 26.3, this was immediately removed again in 26.4.
+     * Only exists on the wire in 26.3; 26.4 replaced it with the sound's absence, so a 26.4 write with it
+     * off sends no sound.
      *
-     * @versions 26.3
+     * @versions 26.3+
      */
     public void setPlaySound(boolean playSound) {
         this.playSound = playSound;
