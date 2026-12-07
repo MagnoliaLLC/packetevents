@@ -1005,6 +1005,7 @@
         ],
         "type": "minecraft:rule_based"
       },
+      "consume_on_use": 0,
       "item_damage_per_use": 1,
       "particle": "scrape",
       "sound": "minecraft:item.axe.scrape"
@@ -1066,6 +1067,7 @@
         ],
         "type": "minecraft:rule_based"
       },
+      "consume_on_use": 0,
       "item_damage_per_use": 1,
       "particle": "scrape",
       "sound": "minecraft:item.axe.scrape",
@@ -1135,6 +1137,7 @@
         ],
         "type": "minecraft:rule_based"
       },
+      "consume_on_use": 0,
       "item_damage_per_use": 1,
       "particle": "scrape",
       "sound": "minecraft:item.axe.scrape",
@@ -1966,6 +1969,7 @@
         ],
         "type": "minecraft:rule_based"
       },
+      "consume_on_use": 0,
       "item_damage_per_use": 1,
       "particle": "wax_off",
       "sound": "minecraft:item.axe.wax_off"
@@ -2044,6 +2048,7 @@
         ],
         "type": "minecraft:rule_based"
       },
+      "consume_on_use": 0,
       "item_damage_per_use": 1,
       "particle": "wax_off",
       "sound": "minecraft:item.axe.wax_off",
@@ -2132,6 +2137,7 @@
         ],
         "type": "minecraft:rule_based"
       },
+      "consume_on_use": 0,
       "item_damage_per_use": 1,
       "particle": "wax_off",
       "sound": "minecraft:item.axe.wax_off",
