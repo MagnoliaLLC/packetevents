@@ -82,6 +82,19 @@ public class WrapperLoginServerLoginSuccess extends PacketWrapper<WrapperLoginSe
         this.strictErrorHandling = strictErrorHandling;
     }
 
+    /**
+     * A vanilla 26.4 server turns on the options it chose when the client acknowledges the login, while the
+     * client turns on only the ones this packet names: a packet replacing the server's must carry the
+     * server's options (see {@link WrapperLoginServerApplyOptions#FLAG_COMPRESSION}), or the two disagree
+     * on compression.
+     *
+     * @versions 26.4+
+     */
+    public WrapperLoginServerLoginSuccess(UserProfile userProfile, UUID sessionId, byte options) {
+        this(userProfile, sessionId, true);
+        this.options = options;
+    }
+
     @Override
     public void read() {
         UUID uuid;
