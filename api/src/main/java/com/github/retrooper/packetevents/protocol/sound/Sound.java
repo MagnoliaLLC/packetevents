@@ -19,6 +19,7 @@
 package com.github.retrooper.packetevents.protocol.sound;
 
 import com.github.retrooper.packetevents.protocol.mapper.DeepComparableEntity;
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.mapper.MappedEntity;
 import com.github.retrooper.packetevents.protocol.nbt.NBT;
 import com.github.retrooper.packetevents.protocol.nbt.NBTCompound;
@@ -73,6 +74,37 @@ public interface Sound extends MappedEntity, DeepComparableEntity {
         ResourceLocation soundId = wrapper.readIdentifier();
         Float range = wrapper.readOptional(PacketWrapper::readFloat);
         return new StaticSound(soundId, range);
+    }
+
+    /**
+     * Reads a sound 26.4 sends as optional: {@code null} when a 26.4+ packet has none, while an older packet always
+     * carries one, {@link Sounds#INTENTIONALLY_EMPTY} for silence.
+     */
+    static @Nullable Sound readOptional(PacketWrapper<?> wrapper) {
+        if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)) {
+            return wrapper.readOptional(Sound::read);
+        }
+        return read(wrapper);
+    }
+
+    /**
+     * Writes a sound 26.4 sends as optional. 26.4 removed {@link Sounds#INTENTIONALLY_EMPTY} and sends silence as no
+     * sound, so that sentinel is written as none there; an older packet must carry a sound, so none is written as
+     * the sentinel.
+     */
+    static void writeOptional(PacketWrapper<?> wrapper, @Nullable Sound sound) {
+        if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)) {
+            wrapper.writeOptional(isIntentionallyEmpty(sound) ? null : sound, Sound::write);
+        } else {
+            write(wrapper, sound == null ? Sounds.INTENTIONALLY_EMPTY : sound);
+        }
+    }
+
+    /**
+     * Returns whether a sound is the silent {@code intentionally_empty} sentinel, which 26.4 replaced by no sound.
+     */
+    static boolean isIntentionallyEmpty(@Nullable Sound sound) {
+        return sound != null && Sounds.INTENTIONALLY_EMPTY.getSoundId().equals(sound.getSoundId());
     }
 
     static void write(PacketWrapper<?> wrapper, Sound sound) {
