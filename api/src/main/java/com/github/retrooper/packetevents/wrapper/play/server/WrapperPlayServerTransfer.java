@@ -23,6 +23,7 @@ import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -69,7 +70,8 @@ public class WrapperPlayServerTransfer extends PacketWrapper<WrapperPlayServerTr
         this.writeString(this.host);
         this.writeVarInt(this.port);
         if (this.serverVersion.isNewerThanOrEquals(ServerVersion.V_26_4)) {
-            this.writeMap(this.properties, PacketWrapper::writeString, PacketWrapper::writeString);
+            this.writeMap(this.properties == null ? Collections.<String, String>emptyMap() : this.properties,
+                    PacketWrapper::writeString, PacketWrapper::writeString);
         }
     }
 
