@@ -18,7 +18,6 @@
 
 package com.github.retrooper.packetevents.protocol.component.builtin.item;
 
-import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.item.consumables.ConsumeEffect;
 import com.github.retrooper.packetevents.protocol.sound.Sound;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
@@ -56,8 +55,7 @@ public class ItemConsumable {
     public static ItemConsumable read(PacketWrapper<?> wrapper) {
         float consumeSeconds = wrapper.readFloat();
         Animation animation = wrapper.readEnum(Animation.values());
-        Sound sound = wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)
-                ? wrapper.readOptional(Sound::read) : Sound.read(wrapper);
+        Sound sound = Sound.readOptional(wrapper);
         boolean consumeParticles = wrapper.readBoolean();
         List<ConsumeEffect<?>> effects = wrapper.readList(ConsumeEffect::readFull);
         return new ItemConsumable(consumeSeconds, animation, sound, consumeParticles, effects);
@@ -66,11 +64,7 @@ public class ItemConsumable {
     public static void write(PacketWrapper<?> wrapper, ItemConsumable consumable) {
         wrapper.writeFloat(consumable.consumeSeconds);
         wrapper.writeEnum(consumable.animation);
-        if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)) {
-            wrapper.writeOptional(consumable.sound, Sound::write);
-        } else {
-            Sound.write(wrapper, consumable.sound);
-        }
+        Sound.writeOptional(wrapper, consumable.sound);
         wrapper.writeBoolean(consumable.consumeParticles);
         wrapper.writeList(consumable.effects, ConsumeEffect::writeFull);
     }
