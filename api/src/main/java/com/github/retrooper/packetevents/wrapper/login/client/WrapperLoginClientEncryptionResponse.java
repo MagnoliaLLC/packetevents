@@ -38,6 +38,11 @@ import java.util.Optional;
 public class WrapperLoginClientEncryptionResponse extends PacketWrapper<WrapperLoginClientEncryptionResponse> {
 
     /**
+     * The fixed length of the 26.4+ key signature, which vanilla refuses to encode at any other length.
+     */
+    private static final int SIGNATURE_LENGTH = 32;
+
+    /**
      * For 26.4 and newer: client public key bytes
      * Otherwise: encrypted shared secret
      */
@@ -90,7 +95,7 @@ public class WrapperLoginClientEncryptionResponse extends PacketWrapper<WrapperL
     public void read() {
         if (this.serverVersion.isNewerThanOrEquals(ServerVersion.V_26_4)) {
             this.keyBytes = this.readByteArray(384);
-            this.signatureBytes = this.readByteArrayOfSize(32);
+            this.signatureBytes = this.readByteArrayOfSize(SIGNATURE_LENGTH);
             return;
         }
         this.keyBytes = this.readByteArray(ByteBufHelper.readableBytes(this.buffer));
@@ -106,6 +111,10 @@ public class WrapperLoginClientEncryptionResponse extends PacketWrapper<WrapperL
     @Override
     public void write() {
         if (this.serverVersion.isNewerThanOrEquals(ServerVersion.V_26_4)) {
+            if (this.signatureBytes.length != SIGNATURE_LENGTH) {
+                throw new IllegalStateException("The key signature must be " + SIGNATURE_LENGTH
+                        + " bytes, not " + this.signatureBytes.length);
+            }
             this.writeByteArray(this.keyBytes);
             this.writeByteArrayOfSize(this.signatureBytes);
             return;
