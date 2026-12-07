@@ -6,6 +6,7 @@ import com.github.retrooper.packetevents.protocol.attribute.AttributeModifier;
 import com.github.retrooper.packetevents.protocol.item.type.ItemType;
 import com.github.retrooper.packetevents.protocol.mapper.MappedEntityBuilder;
 import com.github.retrooper.packetevents.protocol.mapper.MappedEntitySet;
+import com.github.retrooper.packetevents.protocol.nbt.NBT;
 import com.github.retrooper.packetevents.protocol.sound.Sounds;
 import com.github.retrooper.packetevents.protocol.world.states.defaulttags.ItemTags;
 import com.github.retrooper.packetevents.resources.ResourceLocation;
@@ -39,6 +40,7 @@ public final class SulfurCubeArchtypeBuilder implements MappedEntityBuilder<Sulf
     private @Nullable SulfurCubeContactDamage contactDamage = null;
     private SulfurCubeKnockbackModifiers knockbackModifiers = REGULAR_KNOCKBACK_MODIFIERS;
     private SulfurCubeSoundSettings soundSettings = REGULAR_SOUND_SETTINGS;
+    private List<NBT> locationBasedEffects = new ArrayList<>();
 
     private SulfurCubeArchtypeBuilder() {
     }
@@ -52,7 +54,7 @@ public final class SulfurCubeArchtypeBuilder implements MappedEntityBuilder<Sulf
     public SulfurCubeArchtype build(@Nullable TypesBuilderData data) {
         return new StaticSulfurCubeArchtype(
                 data, this.items, this.attributeModifiers, this.buoyant, this.explosion,
-                this.contactDamage, this.knockbackModifiers, this.soundSettings
+                this.contactDamage, this.knockbackModifiers, this.soundSettings, this.locationBasedEffects
         );
     }
 
@@ -129,6 +131,18 @@ public final class SulfurCubeArchtypeBuilder implements MappedEntityBuilder<Sulf
 
     public SulfurCubeSoundSettings getSoundSettings() {
         return this.soundSettings;
+    }
+
+    public List<NBT> getLocationBasedEffects() {
+        return this.locationBasedEffects;
+    }
+
+    /**
+     * @versions 26.4+
+     */
+    public SulfurCubeArchtypeBuilder addLocationBasedEffect(NBT effect) {
+        this.locationBasedEffects.add(effect);
+        return this;
     }
 
     public SulfurCubeArchtypeBuilder setSoundSettings(SulfurCubeSoundSettings soundSettings) {
