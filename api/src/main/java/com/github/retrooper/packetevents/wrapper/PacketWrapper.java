@@ -1297,9 +1297,17 @@ public class PacketWrapper<T extends PacketWrapper<T>> {
         int redirectNodeIndex = ((flags & 0x08) != 0) ? readVarInt() : 0;
         if (nodeType == 2) {
             String name = this.readString();
-            Parser parser = this.serverVersion.isNewerThanOrEquals(ServerVersion.V_1_19)
-                    ? this.readMappedEntity(Parsers::getById)
-                    : Parsers.getByName(this.readIdentifier().toString());
+            Parser parser;
+            if (this.serverVersion.isNewerThanOrEquals(ServerVersion.V_1_19)) {
+                parser = this.readMappedEntity(Parsers::getById);
+            } else {
+                // by the connection's version: a proxy's own version may no longer know the name
+                ResourceLocation parserName = this.readIdentifier();
+                parser = Parsers.getRegistry().getByName(this.serverVersion.toClientVersion(), parserName);
+                if (parser == null) {
+                    throw new IllegalStateException("Unknown argument type " + parserName + " for " + this.serverVersion);
+                }
+            }
             List<Object> properties = parser.readProperties(this).orElse(null);
             ResourceLocation suggestionType = null;
             List<String> suggestionValues = null;
@@ -1331,15 +1339,20 @@ public class PacketWrapper<T extends PacketWrapper<T>> {
         }
         node.getName().ifPresent(this::writeString);
         if (node.getParser().isPresent()) {
-            Parser parser = node.getParser().get();
+            Parsers.Argument argument = Parsers.writtenAs(
+                    this.serverVersion, node.getParser().get(), node.getProperties().orElse(null));
+            Parser parser = argument.getParser();
             if (this.serverVersion.isNewerThanOrEquals(ServerVersion.V_1_19)) {
+                if (parser.getId(this.serverVersion.toClientVersion()) < 0) {
+                    throw new IllegalStateException("Argument type " + parser.getName()
+                            + " does not exist on " + this.serverVersion);
+                }
                 this.writeMappedEntity(parser);
             } else {
                 this.writeIdentifier(parser.getName());
             }
-            if (node.getProperties().isPresent()) {
-                parser.writeProperties(this, node.getProperties().get());
-            }
+            // a parser whose properties a version added writes their defaults for a node built without
+            parser.writeProperties(this, argument.getProperties());
         }
         if (node.getSuggestionsType().isPresent()) {
             ResourceLocation suggestionType = node.getSuggestionsType().get();
