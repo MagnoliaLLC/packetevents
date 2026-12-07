@@ -1634,6 +1634,13 @@ public class PacketWrapper<T extends PacketWrapper<T>> {
             return;
         }
         int id = entity.getId(this.serverVersion.toClientVersion());
+        if (id < 0) {
+            // not in this version's registry (a sound 26.4 removed): id + 1 would be 0, the inline marker, with
+            // nothing inline after it, so send the entity whole
+            this.writeVarInt(0);
+            writer.accept(this, entity);
+            return;
+        }
         this.writeVarInt(id + 1);
     }
 

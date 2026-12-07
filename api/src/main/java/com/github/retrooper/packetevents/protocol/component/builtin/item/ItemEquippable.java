@@ -132,8 +132,7 @@ public class ItemEquippable {
 
     public static ItemEquippable read(PacketWrapper<?> wrapper) {
         EquipmentSlot slot = EquipmentSlot.getByComponentId(wrapper.getServerVersion(), wrapper.readVarInt());
-        Sound equipSound = wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)
-                ? wrapper.readOptional(Sound::read) : Sound.read(wrapper);
+        Sound equipSound = Sound.readOptional(wrapper);
         ResourceLocation assetId = wrapper.readOptional(PacketWrapper::readIdentifier);
         ResourceLocation cameraOverlay = wrapper.readOptional(PacketWrapper::readIdentifier);
         MappedEntitySet<EntityType> allowedEntities = wrapper.readOptional(
@@ -148,8 +147,7 @@ public class ItemEquippable {
             equipOnInteract = wrapper.readBoolean();
             if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_21_6)) {
                 canBeSheared = wrapper.readBoolean();
-                shearingSound = wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)
-                        ? wrapper.readOptional(Sound::read) : Sound.read(wrapper);
+                shearingSound = Sound.readOptional(wrapper);
             }
         }
         return new ItemEquippable(slot, equipSound, assetId,
@@ -159,11 +157,7 @@ public class ItemEquippable {
 
     public static void write(PacketWrapper<?> wrapper, ItemEquippable equippable) {
         wrapper.writeVarInt(equippable.slot.getComponentId(wrapper.getServerVersion()));
-        if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)) {
-            wrapper.writeOptional(equippable.equipSound, Sound::write);
-        } else {
-            Sound.write(wrapper, equippable.equipSound);
-        }
+        Sound.writeOptional(wrapper, equippable.equipSound);
         wrapper.writeOptional(equippable.assetId, PacketWrapper::writeIdentifier);
         wrapper.writeOptional(equippable.cameraOverlay, PacketWrapper::writeIdentifier);
         wrapper.writeOptional(equippable.allowedEntities, MappedEntitySet::write);
@@ -174,11 +168,7 @@ public class ItemEquippable {
             wrapper.writeBoolean(equippable.equipOnInteract);
             if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_21_6)) {
                 wrapper.writeBoolean(equippable.canBeSheared);
-                if (wrapper.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)) {
-                    wrapper.writeOptional(equippable.shearingSound, Sound::write);
-                } else {
-                    Sound.write(wrapper, equippable.shearingSound);
-                }
+                Sound.writeOptional(wrapper, equippable.shearingSound);
             }
         }
     }
