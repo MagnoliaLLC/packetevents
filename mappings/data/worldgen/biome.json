@@ -400,7 +400,10 @@
     "has_precipitation": 0,
     "temperature": 0.5,
     "downfall": 0.5,
-    "attributes": {}
+    "attributes": {
+      "minecraft:visual/fog_color": "#181318",
+      "minecraft:visual/sky_color": "#000000"
+    }
   },
   "minecraft:end_highlands": {
     "effects": {
@@ -409,7 +412,10 @@
     "has_precipitation": 0,
     "temperature": 0.5,
     "downfall": 0.5,
-    "attributes": {}
+    "attributes": {
+      "minecraft:visual/fog_color": "#181318",
+      "minecraft:visual/sky_color": "#000000"
+    }
   },
   "minecraft:end_midlands": {
     "effects": {
@@ -418,7 +424,10 @@
     "has_precipitation": 0,
     "temperature": 0.5,
     "downfall": 0.5,
-    "attributes": {}
+    "attributes": {
+      "minecraft:visual/fog_color": "#181318",
+      "minecraft:visual/sky_color": "#000000"
+    }
   },
   "minecraft:eroded_badlands": {
     "effects": {
@@ -921,7 +930,10 @@
     "has_precipitation": 0,
     "temperature": 0.5,
     "downfall": 0.5,
-    "attributes": {}
+    "attributes": {
+      "minecraft:visual/fog_color": "#181318",
+      "minecraft:visual/sky_color": "#000000"
+    }
   },
   "minecraft:snowy_beach": {
     "effects": {
@@ -1139,7 +1151,10 @@
     "has_precipitation": 0,
     "temperature": 0.5,
     "downfall": 0.5,
-    "attributes": {}
+    "attributes": {
+      "minecraft:visual/fog_color": "#181318",
+      "minecraft:visual/sky_color": "#000000"
+    }
   },
   "minecraft:the_void": {
     "effects": {
