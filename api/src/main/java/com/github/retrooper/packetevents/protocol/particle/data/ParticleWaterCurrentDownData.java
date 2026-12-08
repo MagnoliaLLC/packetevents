@@ -34,6 +34,12 @@ import java.util.Objects;
 @NullMarked
 public class ParticleWaterCurrentDownData extends ParticleData {
 
+    /**
+     * The radius clients before 26.4 drew the particle at; they swirled it by a fixed 0.6,
+     * which 26.4 made the sent radius (its own default is 0.5).
+     */
+    public static final float LEGACY_RADIUS = 0.6f;
+
     private float radius;
 
     public ParticleWaterCurrentDownData(float radius) {
@@ -42,7 +48,7 @@ public class ParticleWaterCurrentDownData extends ParticleData {
 
     public static ParticleWaterCurrentDownData read(PacketWrapper<?> wrapper) {
         float radius = wrapper.getServerVersion().isOlderThan(ServerVersion.V_26_4)
-                ? 0.5f : wrapper.readFloat();
+                ? LEGACY_RADIUS : wrapper.readFloat();
         return new ParticleWaterCurrentDownData(radius);
     }
 
@@ -54,7 +60,7 @@ public class ParticleWaterCurrentDownData extends ParticleData {
 
     public static ParticleWaterCurrentDownData decode(NBTCompound tag, ClientVersion version) {
         float radius = version.isNewerThanOrEquals(ClientVersion.V_26_4)
-                ? tag.getNumberTagOrThrow("radius").getAsFloat() : 0.5f;
+                ? tag.getNumberTagOrThrow("radius").getAsFloat() : LEGACY_RADIUS;
         return new ParticleWaterCurrentDownData(radius);
     }
 
